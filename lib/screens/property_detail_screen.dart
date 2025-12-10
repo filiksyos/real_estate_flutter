@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/property.dart';
 import 'booking_screen.dart';
+import 'chat_screen.dart';
 
 class PropertyDetailScreen extends StatefulWidget {
   final Property property;
@@ -258,9 +259,11 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
             Expanded(
               child: OutlinedButton(
                 onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Message functionality coming soon!'),
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => ChatScreen(
+                        contactName: 'Alemu Kebede',
+                      ),
                     ),
                   );
                 },
