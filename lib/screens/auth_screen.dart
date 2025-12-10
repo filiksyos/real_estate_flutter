@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/form_card.dart';
+import 'home_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -185,7 +186,12 @@ class _AuthScreenState extends State<AuthScreen> {
           CustomButton(
             text: 'Create an account',
             onPressed: () {
-              // TODO: Implement sign up logic
+              // Fake sign up - navigate to home after account creation
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute(
+                  builder: (context) => const HomeScreen(),
+                ),
+              );
             },
             backgroundColor: primaryDark,
             borderRadius: 15,
@@ -265,7 +271,12 @@ class _AuthScreenState extends State<AuthScreen> {
           CustomButton(
             text: 'Sign In',
             onPressed: () {
-              // TODO: Implement login logic
+              // Fake login - accept any credentials
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute(
+                  builder: (context) => const HomeScreen(),
+                ),
+              );
             },
             backgroundColor: primaryDark,
             borderRadius: 15,
