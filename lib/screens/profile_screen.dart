@@ -269,7 +269,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           _twoFactorEnabled = value;
                         });
                       },
-                      activeColor: primaryDark,
+                      activeThumbColor: primaryDark,
                     ),
                   ],
                 ),

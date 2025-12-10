@@ -3,6 +3,7 @@ import '../models/property.dart';
 import '../widgets/property_card.dart';
 import 'property_detail_screen.dart';
 import 'profile_screen.dart';
+import 'new_post_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -140,13 +141,25 @@ class _HomeScreenState extends State<HomeScreen> {
             // Filter Pills
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
+              child: Column(
                 children: [
-                  _buildFilterPill('All', _selectedFilter == 'All'),
-                  const SizedBox(width: 12),
-                  _buildFilterPill('House', _selectedFilter == 'House'),
-                  const SizedBox(width: 12),
-                  _buildFilterPill('Apartment', _selectedFilter == 'Apartment'),
+                  Row(
+                    children: [
+                      _buildFilterPill('All', _selectedFilter == 'All'),
+                      const SizedBox(width: 12),
+                      _buildFilterPill('House', _selectedFilter == 'House'),
+                      const SizedBox(width: 12),
+                      _buildFilterPill('Apartment', _selectedFilter == 'Apartment'),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      _buildActionPill('Add Post', Icons.add),
+                      const SizedBox(width: 12),
+                      _buildActionPill('View Appointments', Icons.calendar_today),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -302,6 +315,51 @@ class _HomeScreenState extends State<HomeScreen> {
             fontWeight: FontWeight.w600,
             fontSize: 14,
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionPill(String label, IconData icon) {
+    return GestureDetector(
+      onTap: () {
+        if (label == 'Add Post') {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => const NewPostScreen(),
+            ),
+          );
+        } else if (label == 'View Appointments') {
+          // TODO: Navigate to appointments screen when implemented
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(25),
+          border: Border.all(
+            color: mediumGray.withOpacity(0.3),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: primaryDark,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                color: primaryDark,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+          ],
         ),
       ),
     );
