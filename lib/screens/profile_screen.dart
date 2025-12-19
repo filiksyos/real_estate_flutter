@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/user.dart';
+import '../services/auth_service.dart';
 import 'profile_edit_screen.dart';
-import 'welcome_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -16,12 +16,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const Color lightGray = Color(0xFFF5F5F5);
   static const Color mediumGray = Color(0xFF9E9E9E);
 
-  final User _user = User.getFakeUser();
+  final _authService = AuthService();
+  User? _user;
+  bool _isLoading = true;
   bool _obscurePassword = true;
   bool _twoFactorEnabled = false;
 
-  void _handleLogout() {
-    showDialog(
+  @override
+  void initState() {
+    super.initState();
+    _loadUserProfile();
+  }
+
+  Future<void> _loadUserProfile() async {
+    setState(() => _isLoading = true);
+    try {
+      final user = await _authService.getCurrentUserProfile();
+      if (mounted) {
+        setState(() {
+          _user = user ?? User.getFakeUser(); // Fallback to fake user if null
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _user = User.getFakeUser(); // Fallback to fake user on error
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _handleLogout() async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
@@ -29,29 +57,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
           content: const Text('Are you sure you want to log out?'),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(context).pop(false),
               child: const Text('Cancel'),
             ),
             TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(
-                    builder: (context) => const WelcomeScreen(),
-                  ),
-                  (route) => false,
-                );
-              },
+              onPressed: () => Navigator.of(context).pop(true),
               child: const Text('Log Out'),
             ),
           ],
         );
       },
     );
+
+    if (confirmed == true) {
+      try {
+        await _authService.signOut();
+        // Navigation will be handled by auth state listener in main.dart
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error signing out: ${e.toString()}'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return Scaffold(
+        backgroundColor: lightGray,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: primaryDark),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          title: const Text(
+            'profile',
+            style: TextStyle(
+              color: primaryDark,
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
+          ),
+        ),
+        body: const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    final user = _user ?? User.getFakeUser();
+
     return Scaffold(
       backgroundColor: lightGray,
       appBar: AppBar(
@@ -90,10 +153,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 shape: BoxShape.circle,
                 color: Colors.grey[300],
               ),
-              child: _user.profileImageUrl != null
+              child: user.profileImageUrl != null
                   ? ClipOval(
                       child: Image.network(
-                        _user.profileImageUrl!,
+                        user.profileImageUrl!,
                         fit: BoxFit.cover,
                       ),
                     )
@@ -109,7 +172,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  _user.name,
+                  user.name.isNotEmpty ? user.name : 'User',
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -123,7 +186,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (context) => ProfileEditScreen(user: _user),
+                        builder: (context) => ProfileEditScreen(user: user),
                       ),
                     );
                   },
@@ -135,7 +198,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 8),
             // Email
             Text(
-              _user.email,
+              user.email.isNotEmpty ? user.email : 'No email',
               style: const TextStyle(
                 fontSize: 14,
                 color: mediumGray,
@@ -195,13 +258,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               title: 'Contact',
               children: [
                 _buildContactRow(
-                  _user.email,
+                  user.email.isNotEmpty ? user.email : 'No email',
                   onMenuTap: () {
                     // TODO: Show menu
                   },
                 ),
                 _buildContactRow(
-                  _user.formattedPhone,
+                  user.phone.isNotEmpty ? user.formattedPhone : 'No phone',
                   onMenuTap: () {
                     // TODO: Show menu
                   },
