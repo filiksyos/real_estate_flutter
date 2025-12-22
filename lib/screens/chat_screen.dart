@@ -1,14 +1,22 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/message.dart';
+import '../services/database_service.dart';
+import '../services/auth_service.dart';
 
 class ChatScreen extends StatefulWidget {
+  final String chatId;
   final String contactName;
   final String? contactAvatarUrl;
+  final String? propertyId;
 
   const ChatScreen({
     super.key,
+    required this.chatId,
     required this.contactName,
     this.contactAvatarUrl,
+    this.propertyId,
   });
 
   @override
@@ -21,39 +29,57 @@ class _ChatScreenState extends State<ChatScreen> {
   static const Color lightGray = Color(0xFFF5F5F5);
   static const Color mediumGray = Color(0xFF9E9E9E);
 
+  // Services
+  final _databaseService = DatabaseService();
+  final _authService = AuthService();
+  final supabase = Supabase.instance.client;
+
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  final List<Message> _messages = [];
+  
+  List<Message> _messages = [];
+  bool _isLoading = true;
+  String? _currentUserId;
+  StreamSubscription? _messageSubscription;
 
   @override
   void initState() {
     super.initState();
-    // Add some sample messages for demonstration
-    _messages.addAll([
-      Message.create(text: 'Hello! Is this property still available?', senderId: 'other'),
-      Message.create(text: 'Yes, it is available. Would you like to schedule a viewing?', senderId: 'me'),
-      Message.create(text: 'That would be great! When would be convenient?', senderId: 'other'),
-      Message.create(text: 'How about this weekend?', senderId: 'me'),
-    ]);
+    _initializeChat();
   }
 
-  @override
-  void dispose() {
-    _messageController.dispose();
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _sendMessage() {
-    final text = _messageController.text.trim();
-    if (text.isEmpty) return;
+  Future<void> _initializeChat() async {
+    final user = _authService.getCurrentUser();
+    if (user == null) {
+      setState(() {
+        _isLoading = false;
+      });
+      return;
+    }
 
     setState(() {
-      _messages.add(Message.create(text: text, senderId: 'me'));
-      _messageController.clear();
+      _currentUserId = user.id;
     });
 
-    // Auto-scroll to bottom
+    // Mark messages as read
+    await _databaseService.markMessagesAsRead(widget.chatId, user.id);
+
+    // Subscribe to real-time messages
+    _messageSubscription = _databaseService
+        .getChatMessages(widget.chatId)
+        .listen((messages) {
+      if (mounted) {
+        setState(() {
+          _messages = messages;
+          _isLoading = false;
+        });
+        // Auto-scroll to bottom
+        _scrollToBottom();
+      }
+    });
+  }
+
+  void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -63,6 +89,40 @@ class _ChatScreenState extends State<ChatScreen> {
         );
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _messageSubscription?.cancel();
+    _messageController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendMessage() async {
+    final text = _messageController.text.trim();
+    if (text.isEmpty || _currentUserId == null) return;
+
+    _messageController.clear();
+
+    try {
+      await _databaseService.sendMessage(
+        chatId: widget.chatId,
+        senderId: _currentUserId!,
+        text: text,
+      );
+      // Mark messages as read after sending
+      await _databaseService.markMessagesAsRead(widget.chatId, _currentUserId!);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to send message: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -114,25 +174,29 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           // Messages area
           Expanded(
-            child: _messages.isEmpty
-                ? Center(
-                    child: Text(
-                      'No messages yet',
-                      style: TextStyle(
-                        color: mediumGray,
-                        fontSize: 16,
-                      ),
-                    ),
+            child: _isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(),
                   )
-                : ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _messages.length,
-                    itemBuilder: (context, index) {
-                      final message = _messages[index];
-                      return _buildMessageBubble(message);
-                    },
-                  ),
+                : _messages.isEmpty
+                    ? Center(
+                        child: Text(
+                          'No messages yet',
+                          style: TextStyle(
+                            color: mediumGray,
+                            fontSize: 16,
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _messages.length,
+                        itemBuilder: (context, index) {
+                          final message = _messages[index];
+                          return _buildMessageBubble(message);
+                        },
+                      ),
           ),
           // Message input bar
           _buildMessageInputBar(),
@@ -142,7 +206,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildMessageBubble(Message message) {
-    final isMe = message.isMe;
+    final isMe = _currentUserId != null && message.isMe(_currentUserId!);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
